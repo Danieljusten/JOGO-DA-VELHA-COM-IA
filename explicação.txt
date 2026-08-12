@@ -1,0 +1,26 @@
+Exercício 1 — Mapa do projeto
+
+Criação da janela
+class JanelaJogo(QWidget), método __init__ (linhas 64–80). É aqui que a janela nasce: chama super().__init__() para herdar o comportamento de um QWidget, define o título com setWindowTitle, inicializa os dados de estado (self.tabuleiro, self.jogo_ativo, self.placar) e por fim chama self.montar_interface(), que é quem efetivamente monta e posiciona todos os widgets na tela.
+
+Os 9 botões do tabuleiro
+Dentro de montar_interface, no laço for i in range(9): (linha ~109). Para cada uma das 9 posições ele: cria um QPushButton("") vazio, fixa o tamanho em 80x80px, conecta o clique à função jogada_humano passando a posição i como argumento (via lambda _, i=i: ..., o _ descarta o argumento automático que o Qt manda no clicked), guarda o botão na lista self.botoes e o posiciona no QGridLayout usando i // 3 (linha) e i % 3 (coluna) — é essa conta que transforma um índice de 0 a 8 em posição de linha/coluna de uma grade 3x3.
+
+Função executada quando o jogador clica
+jogada_humano(self, posicao) (linha ~140). Recebe: a posição clicada (0 a 8). O que testa: se self.jogo_ativo é falso (jogo já acabou) ou se aquela posição já está ocupada (self.tabuleiro[posicao] != "") — nesses casos, simplesmente retorna sem fazer nada, ignorando o clique. Se passou nos testes: grava "X" na lista self.tabuleiro e atualiza o texto do botão correspondente. Depois chama verificar_fim_de_jogo(); se o jogo acabou ali, encerra. Senão, atualiza o label de status, trava o tabuleiro (para o jogador não clicar de novo enquanto a IA "pensa") e agenda a jogada da IA com QTimer.singleShot(300, self.turno_ia) — ou seja, dispara turno_ia 300ms depois. Não devolve nada explicitamente (retorno implícito None).
+
+Verificação de vitória
+Duas funções separadas trabalham juntas:
+
+verificar_vencedor(tabuleiro), em minimax.py. Recebe: a lista de 9 posições do tabuleiro. O que testa: percorre as 8 combinações de vitória possíveis (COMBINACOES_VITORIA — linhas, colunas e diagonais) e verifica, para cada trinca (a, b, c), se as três posições não estão vazias e têm o mesmo valor. Devolve: o símbolo vencedor ("X" ou "O") assim que encontra uma trinca igual, ou None se nenhuma combinação bateu.
+verificar_fim_de_jogo(self), em main.py (linha ~193). Não recebe parâmetros além de self — usa self.tabuleiro internamente. Chama verificar_vencedor e, se houver vencedor, marca self.jogo_ativo = False, decide o texto ("Você venceu!" ou "A IA venceu!"), incrementa o placar certo, atualiza os labels e mostra o QMessageBox. Se não houver vencedor, checa tabuleiro_cheio(self.tabuleiro) (também em minimax.py, testa se não sobrou nenhuma string vazia "" na lista) para tratar o empate da mesma forma. Devolve True se o jogo terminou (vitória ou empate) e False se o jogo continua — esse retorno é usado por quem chama para decidir se interrompe o fluxo (if self.verificar_fim_de_jogo(): return).
+
+A jogada da IA
+Três funções encadeadas:
+
+turno_ia(self) (linha ~165): chama melhor_jogada(self.tabuleiro, JOGADOR_IA, JOGADOR_HUMANO) de minimax.py, que devolve a melhor posição encontrada e a lista de avaliações de todas as posições livres (cada uma com sua pontuação do Minimax). Depois chama escolher_jogada, que decide se a IA vai obedecer ao Minimax ou "errar de propósito" (sorteando outra posição) de acordo com a dificuldade escolhida (self.probabilidade_aleatoria). Em seguida agenda, via QTimer.singleShot, a exibição animada de cada avaliação no painel de "neurônios" e, por fim, a execução real da jogada.
+melhor_jogada (em minimax.py): recebe o tabuleiro e os dois jogadores; testa, para cada posição livre, o resultado do algoritmo Minimax simulando a IA jogando ali; devolve a posição de maior pontuação e a lista completa de (posição, pontuação) avaliadas.
+executar_jogada_ia(self, posicao, avaliacoes) (linha ~180): recebe a posição escolhida e a lista de avaliações; efetivamente grava "O" no tabuleiro e no botão, chama verificar_fim_de_jogo() e, se o jogo continuar, libera o tabuleiro para o jogador jogar de novo.
+
+Reinício da partida
+reiniciar(self) (linha ~230). Não recebe parâmetros além de self. Zera self.tabuleiro (volta a ser uma lista de 9 strings vazias), marca self.jogo_ativo = True, restaura o texto do status, limpa o texto e reabilita todos os botões, e chama self.painel_ia.reiniciar() para limpar o painel de neurônios. Importante: não mexe no placar — o placar (self.placar) fica de fora dessa função de propósito, para persistir entre partidas. Não devolve nada.
